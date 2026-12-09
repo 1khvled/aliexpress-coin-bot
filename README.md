@@ -80,5 +80,11 @@ To ensure a thriving community, this bot verifies that users are subscribed to *
 
 ---
 
+## 🧪 Tests
+
+```bash
+npm test   # 20 node:test cases — no browser, Telegram, or real cookies needed
+```
+
 ## License
 MIT — Open source for all AliExpress deal hunters.

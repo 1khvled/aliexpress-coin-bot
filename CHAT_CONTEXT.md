@@ -8,19 +8,20 @@
 - Telegram bot (Node.js) that auto-collects AliExpress coins using the user's real
   session cookies + headless Chromium (Playwright).
 - Private single-user bot. Admin chat `<your-chat-id>`, `MULTI_USER=false`, `TZ=Africa/Algiers`.
-- Not a git repo. `.env` holds real secrets — never print, commit, or paste token/secret values.
+- Public git repo `1khvled/aliexpress-coin-bot`. `.env` holds real secrets — never print,
+  commit, or paste token/secret values.
 - Bot token username: `CoinsaliexpresBOT` (verified via `getMe`).
 
 ## 2. Paths & runtime identity (must-know for any future session)
 | Item | Value |
 |---|---|
-| Project | `D:\Projects\TELEGRAM\aliexpress-coin-bot` (moved from `%USERPROFILE%\Desktop\Projects` on 2026-10-03, see timeline) |
+| Project | `D:\Projects\aliexpress-coin-bot` (moved off Desktop 2026-10-03, out of `TELEGRAM\` 2026-11-08) |
 | Entry | `src\index.js` (banner → `db.init` → `createBot` → `initScheduler` → catch-up) |
 | DB | `data/bot.db` (sql.js; tables: `accounts`, `collection_logs`, `settings`) |
 | Logs | `logs\bot.log` (UTF-8, bot holds it open; PowerShell `>>` once polluted it with UTF-16 — decode tails as UTF-8 bytes) |
-| Launcher | `start-bg.vbs` (wscript, hidden window, restarts bot 5s after crash; `logs\.stop` disables restart) |
+| Launcher | `start-bg.vbs` (wscript, hidden, restarts 5s after a crash; restart loop enabled 2026-12-09, old sentinel archived as `logs\.stop.disabled-2026-12-09`) |
 | Process name | **`rtnode.exe`** (copy of node.exe at `C:\ProgramData\Runtime\rtnode.exe`, hidden+system). NOT `node.exe`. |
-| Scheduled task | `RuntimeHelper` (AtLogOn, StartWhenAvailable, RestartCount 3, no time limit). Old `AliExpressCoinBot` task unregistered. |
+| Scheduled task | `RuntimeHelper` (AtLogOn, StartWhenAvailable, RestartCount 3, no time limit). **Disabled at user request since 2026-11-17** — no logon autostart. |
 | Kill filter | `CommandLine -like '*src\index.js*'` on `rtnode.exe`/`node.exe` (CommandLine has NO full project path, so never filter by folder name) |
 | Heap cap | `--max-old-space-size=128` (set in `start-bg.vbs`) |
 | Chromium | Playwright v1223 (`chromium-1223` + `chromium_headless_shell-1223` under `%LOCALAPPDATA%\ms-playwright`) |
@@ -512,3 +513,19 @@ $bytes = Get-Content "logs\bot.log" -Encoding Byte -Raw; ([System.Text.Encoding]
 ### 2026-11-08 - Folder moved to D:\Projects\aliexpress-coin-bot, task repointed (stays DISABLED per user)
 - Project no longer under TELEGRAM\. RuntimeHelper action + WorkingDirectory repointed to the new path. Task left Disabled and no rtnode process running.
 
+### 2026-12-09 — Code fixes, tests, live restart; sessions confirmed dead (needs fresh cookies)
+- Confirmed the "broken" state is cookie-level expiry, not a claim-flow change: `_m_h5_tk`
+  values in all 3 stored accounts expired 2026-09-26/27 (last real claim 2026-10-21, #3 +40).
+- Fixed 4 defects: (1) scheduler treated a `skipped` (collector busy) result as a completed
+  sweep, writing a fake log and shifting the 24h clock; (2) `collectWithRetry` never retried
+  because `collectAll()` always returns at least one result (`RETRY_COUNT` was dead code);
+  (3) expiry/marketing throttle timestamps were saved before Telegram delivery, so a network
+  blip suppressed the alert for 24h; (4) SQLite UTC timestamps were displayed as local time.
+- Added `DB_PATH` override and `RETRY_DELAY_MS` hook; added `node --test` suite (20 tests:
+  crypto, db, scheduler skipped/alert/anchor, retry, delivery fallback). `npm test` 20/20,
+  `node --check` clean on all 7 src files.
+- Runtime verified: `wscript start-bg.vbs` -> cmd -> `rtnode.exe` (PID 17952), Telegram TCP
+  149.154.166.110:443 established, clean boot, 106 MB working set, restart loop re-enabled.
+  Task `RuntimeHelper` remains Disabled (no logon autostart, per 2026-11-17 request).
+- Remaining blocker: all 3 accounts need fresh cookies (`/addaccount`, extension folder);
+  until then the hourly sweep skips them and the daily alert says "Collection is DOWN".

@@ -43,6 +43,21 @@ function formatStatusTable(results) {
 }
 
 /**
+ * Parse a timestamp from SQLite. `datetime('now')` values are UTC but arrive
+ * as "YYYY-MM-DD HH:MM:SS" with no zone marker, so `new Date()` used to treat
+ * them as local time and every displayed time was off by the TZ offset.
+ */
+function parseDbTime(value) {
+  if (value instanceof Date) return value;
+  if (typeof value === 'number') return new Date(value);
+  const s = String(value);
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) {
+    return new Date(s.replace(' ', 'T') + 'Z');
+  }
+  return new Date(s);
+}
+
+/**
  * Format a Date for display in a given IANA timezone
  */
 function formatTime(date, tz = 'UTC') {
@@ -54,7 +69,7 @@ function formatTime(date, tz = 'UTC') {
       day: '2-digit',
       month: 'short',
       hour12: false,
-    }).format(date instanceof Date ? date : new Date(date));
+    }).format(parseDbTime(date));
   } catch {
     return String(date);
   }
@@ -170,6 +185,7 @@ module.exports = {
   formatStatusTable,
   formatTime,
   escapeMarkdown,
+  parseDbTime,
   formatResultLine,
   sleep,
   parseSchedule,

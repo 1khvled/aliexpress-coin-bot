@@ -13,7 +13,10 @@ const initSqlJs = require('sql.js');
 const fs = require('fs');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, '..', 'data', 'bot.db');
+// Tests and secondary installs can point at another file with DB_PATH.
+const DB_PATH = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(__dirname, '..', 'data', 'bot.db');
 
 let db = null;
 let saveTimer = null;

@@ -12,7 +12,7 @@
 const db = require('./db');
 const { collectWithRetry } = require('./collector');
 const { encrypt, decrypt } = require('./crypto');
-const { formatCoins, formatResultLine, formatTime, sleep, sendResilient } = require('./utils');
+const { formatCoins, formatResultLine, formatTime, sleep, sendResilient, parseDbTime } = require('./utils');
 
 // Pause between back-to-back accounts in one sweep (one IP hammering MTOP
 // for N sessions in the same second looks botty and shortens session life).
@@ -53,7 +53,6 @@ async function runCollectionForChat(chatId) {
     }
 
     if (ran > 0) await sleep(ACCOUNT_STAGGER_MS);
-    ran++;
 
     let cookies;
     try {
@@ -75,6 +74,15 @@ async function runCollectionForChat(chatId) {
         }
       },
     });
+
+    // A concurrent manual /collect holds the collector lock. Do not record
+    // that as a completed sweep: it would add a fake 0-coin log row, shift the
+    // rolling 24h clock, and tell the user a sweep happened when it did not.
+    if (result.skipped) {
+      console.log(`[scheduler] account #${account.id} skipped: another collection is running`);
+      continue;
+    }
+    ran++;
 
     // Update DB
     db.updateAccountStatus(
@@ -134,10 +142,9 @@ async function reportSkippedAccounts(chatId, skipped, ran) {
   const now = Date.now();
   const last = Number(db.getState(key) || 0);
   if (Number.isFinite(last) && last > 0 && now - last < SKIP_ALERT_MS) return;
-  db.setState(key, String(now));
 
   const daysSince = (t) => {
-    const ms = t ? Date.parse(String(t).replace(' ', 'T') + 'Z') : NaN;
+    const ms = t ? parseDbTime(t).getTime() : NaN;
     return Number.isFinite(ms) ? Math.max(0, Math.floor((now - ms) / DAY_MS)) : null;
   };
 
@@ -163,7 +170,10 @@ async function reportSkippedAccounts(chatId, skipped, ran) {
   lines.push('');
   lines.push('Fix: /addaccount → paste fresh cookies. Same account is fine — it updates in place.');
 
-  await notify(chatId, lines.join('\n'));
+  // Only remember the alert once it was actually delivered. Setting the
+  // timestamp before the send lost the warning for 24h on a Telegram blip.
+  const delivered = await notify(chatId, lines.join('\n'));
+  if (delivered) db.setState(key, String(now));
 }
 
 /**
@@ -203,7 +213,7 @@ async function checkAndSendMarketingPush(chatId) {
     ].join("\n");
 
     if (botInstance) {
-      await botInstance.sendMessage(chatId, marketingText, {
+      const sent = await botInstance.sendMessage(chatId, marketingText, {
         parse_mode: "Markdown",
         disable_web_page_preview: true,
         reply_markup: {
@@ -214,7 +224,8 @@ async function checkAndSendMarketingPush(chatId) {
         },
       });
 
-      if (db.setMarketingState) {
+      // Guarded sends resolve null on failure; only throttle when it landed.
+      if (sent && db.setMarketingState) {
         db.setMarketingState(key, now);
       }
     }
@@ -343,9 +354,9 @@ function getScheduleInfo() {
 async function notify(chatId, text) {
   if (!botInstance) {
     console.log(`[notify ${chatId}] ${text}`);
-    return;
+    return false;
   }
-  await sendResilient(botInstance, String(chatId), text);
+  return sendResilient(botInstance, String(chatId), text);
 }
 
 module.exports = {

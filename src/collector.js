@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
 const { sleep } = require("./utils");
 
 const RETRY_COUNT = 2;
-const RETRY_DELAY_MS = 15 * 1000;
+const RETRY_DELAY_MS = Number(process.env.RETRY_DELAY_MS || 15 * 1000);
 const NAV_TIMEOUT = 45000;
 const ACTION_TIMEOUT = 20000;
 const RENDER_TIMEOUT = 15000;
@@ -298,13 +298,6 @@ function analyzePageData(data) {
   walk(data?.pageConfig);
 
   return { balance, checkIn, sources };
-}
-
-/** True if the embedded data says today's check-in is already done. */
-function checkInDoneFromDataFlag(checkIn) {
-  if (!checkIn) return false;
-  const s = String(checkIn);
-  return /(done|claimed|completed|checked|1|true|finish)/i.test(s);
 }
 
 // ─── Task board (earn-more) ────────────────────────────────
@@ -737,7 +730,6 @@ async function collectAll(cookies, opts = {}) {
     // Extract the embedded page data (balance / check-in / task board)
     const pageData = await getPageData(page);
     const dataInfo = analyzePageData(pageData);
-    const checkInFromData = checkInDoneFromDataFlag(dataInfo.checkIn);
 
     const signButtonText = async () => {
       try {
@@ -1052,11 +1044,16 @@ async function collectWithRetry(cookies, opts = {}) {
 
   collecting = true;
   try {
+    let lastFailure = null;
     for (let attempt = 1; attempt <= RETRY_COUNT; attempt++) {
       try {
         const result = await collectAll(cookies, opts);
         if (result.expired) return result;
-        if (result.results.length > 0) return result;
+        // collectAll() catches its own errors and returns a failure result,
+        // so checking only `results.length` made RETRY_COUNT dead code.
+        const failed = result.results.some((r) => !r.success);
+        if (!failed) return result;
+        lastFailure = result;
       } catch (err) {
         console.error(`Attempt ${attempt}/${RETRY_COUNT} failed:`, err.message);
       }
@@ -1065,7 +1062,7 @@ async function collectWithRetry(cookies, opts = {}) {
         await sleep(RETRY_DELAY_MS);
       }
     }
-    return {
+    return lastFailure || {
       totalCoins: 0,
       results: [
         {
