@@ -13,6 +13,9 @@
 - Bot token username: `CoinsaliexpresBOT` (verified via `getMe`).
 
 ## 2. Paths & runtime identity (must-know for any future session)
+
+> **Current runtime since 2026-12-09 is AWS EC2 — see §2a.** The local Windows rows below
+> describe the stopped archive copy and the old launcher.
 | Item | Value |
 |---|---|
 | Project | `D:\Projects\aliexpress-coin-bot` (moved off Desktop 2026-10-03, out of `TELEGRAM\` 2026-11-08) |
@@ -26,6 +29,19 @@
 | Heap cap | `--max-old-space-size=128` (set in `start-bg.vbs`) |
 | Chromium | Playwright v1223 (`chromium-1223` + `chromium_headless_shell-1223` under `%LOCALAPPDATA%\ms-playwright`) |
 | Project folder | hidden+system attributes set (invisible in Explorer by default) |
+
+### 2a. Current runtime — AWS EC2 (since 2026-12-09)
+| Item | Value |
+|---|---|
+| Host | EC2 `t3.micro`, Ubuntu 24.04, `eu-north-1a` (Stockholm), 10 GB encrypted gp3 |
+| App path | `/opt/aliexpress-coin-bot` |
+| Service | `aliexpress-coin-bot.service` — `systemctl status/restart`, `Restart=always`, `RestartSec=5` |
+| Logs | `journalctl -u aliexpress-coin-bot -n 100 --no-pager` |
+| Access | SSM only (`aws ssm send-command`); security group has **no inbound rules** |
+| Chromium | `/opt/aliexpress-coin-bot/.playwright` (Playwright 1.60 / Chromium 1223) |
+| Heap cap | `--max-old-space-size=128` in the unit |
+| Local copy | **stopped 2026-12-09**; `RuntimeHelper` stays Disabled; no logon autostart |
+| Cost | ~$12.6/month (t3.micro $7.88 + 10 GB gp3 + IPv4 + one CloudWatch alarm), inside the $20 budget |
 
 ## 3. Verified AliExpress page facts
 - Coin page is an AE DIDA SPA: `https://m.aliexpress.com/p/coin-index/index.html`.
@@ -79,6 +95,11 @@
   (then generate Dockerfile + systemd + deploy script).
 - Core reason local wins: AE binds sessions to home IP/device; user's IP keeps cookies alive
   (sessions still expire every ~2–15 days and need fresh cookie paste via `/addaccount`).
+
+**2026-12-09 update (user request):** moved the runtime to AWS EC2 anyway. The local PC is
+  stopped. Caveat stands: a datacenter IP may shorten session life or reject home-IP cookies.
+  If fresh cookies fail immediately from AWS, the fix is residential egress (home tunnel/proxy),
+  not more AWS tuning.
 
 ## 7. Manage-cheat-sheet (Windows PowerShell 5.1, run from project dir)
 ```powershell
@@ -536,3 +557,19 @@ $bytes = Get-Content "logs\bot.log" -Encoding Byte -Raw; ([System.Text.Encoding]
   21:42 attempt that showed no node was transient and did not reproduce.
 - Disabled the task again afterwards (`Enabled = False`, instance Running): autostart stays off
   per the 2026-11-17 request, while the current bot instance continues. Restart loop is enabled.
+
+### 2026-12-09 — Offloaded to AWS EC2 (user: off load bot AWS autonomously)
+- Created `t3.micro` Ubuntu 24.04 in `eu-north-1a`: 10 GB encrypted gp3, 1 GB swap, IMDSv2
+  required, security group with **no inbound rules**, SSM-only management, systemd
+  `aliexpress-coin-bot.service` with `Restart=always`.
+- Deployed repo commit `92be8f5` plus the private `.env`/`bot.db` through a temporary private
+  S3 handoff (presigned URL, bucket/object deleted after install). Node 22 and Playwright
+  Chromium 1223 installed under `/opt/aliexpress-coin-bot/.playwright`.
+- Verified: service active with 0 restarts, ~126 MB RSS, Telegram TCP to 149.154.166.110:443,
+  20/20 tests on the instance, clean journal (skips the 3 expired sessions). CloudWatch
+  `StatusCheckFailed_System` alarm recovers the instance automatically.
+- Local bot stopped; `RuntimeHelper` stays Disabled (no logon autostart). Only the AWS bot
+  polls Telegram (no 409 conflict). Monthly cost ~$12.6, inside the $20 budget.
+- Blocker unchanged: all 3 sessions expired; `/addaccount` fresh cookies are required. AE may
+  bind sessions to the home IP, so if AWS cookies die immediately, the next step is residential
+  egress rather than more AWS work.
