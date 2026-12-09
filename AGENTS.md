@@ -11,14 +11,16 @@
   also update the table in `## 2` and the cheat-sheet in `## 7` of `CHAT_CONTEXT.md`.
 
 ## Runtime safety
-- Bot runs as `rtnode.exe` via scheduled task `RuntimeHelper` + `start-bg.vbs` loop.
-  Killing the process respawns it in ~5s — this is by design, not a bug.
-- Kill filter: `CommandLine -like '*src\index.js*'`. Never filter by folder name
-  (CommandLine contains no full project path).
-- To stop deliberately: create `logs\.stop`, then stop the task and kill processes.
-- `node --check` every edited file BEFORE restarting. Restart via task stop/kill/start
-  (see `CHAT_CONTEXT.md` §7), then verify: process alive + Telegram HTTPS established +
-  clean boot lines in `logs\bot.log` (read as UTF-8 bytes, file is locked while running).
+- Production runtime is **AWS EC2 `t3.micro`** (Ubuntu 24.04), systemd unit
+  `aliexpress-coin-bot.service`, app dir `/opt/aliexpress-coin-bot`. Access is SSM-only
+  (no inbound SSH); commands are in `CHAT_CONTEXT.md` §2a/§7.
+- systemd restarts it on crash (`Restart=always`, 5s). Never run a second instance: the local
+  Windows copy is stopped and `RuntimeHelper` is Disabled; two pollers on one bot token cause
+  Telegram 409 conflicts.
+- Restart: `systemctl restart aliexpress-coin-bot`; verify `systemctl is-active`, the journal
+  boot lines, and Telegram TCP (149.154.x:443) owned by the node PID.
+- `node --check` every edited file BEFORE restarting. The legacy Windows `start-bg.vbs`/
+  `rtnode.exe` path is archive-only; do not use it while AWS is live.
 
 ## Data safety
 - NEVER delete `data/bot.db` or `.env`. Debug artifacts live only in `data/debug/`.
