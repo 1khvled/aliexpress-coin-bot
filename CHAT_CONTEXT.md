@@ -529,3 +529,10 @@ $bytes = Get-Content "logs\bot.log" -Encoding Byte -Raw; ([System.Text.Encoding]
   Task `RuntimeHelper` remains Disabled (no logon autostart, per 2026-11-17 request).
 - Remaining blocker: all 3 accounts need fresh cookies (`/addaccount`, extension folder);
   until then the hourly sweep skips them and the daily alert says "Collection is DOWN".
+
+### 2026-12-09 — Correction: official task path verified
+- Re-ran `RuntimeHelper` end-to-end (enable -> start -> 25s): full tree wscript -> cmd ->
+  rtnode (PID 22464), log +588 bytes, 106.5 MB, Telegram TCP 149.154.166.110:443. The earlier
+  21:42 attempt that showed no node was transient and did not reproduce.
+- Disabled the task again afterwards (`Enabled = False`, instance Running): autostart stays off
+  per the 2026-11-17 request, while the current bot instance continues. Restart loop is enabled.
