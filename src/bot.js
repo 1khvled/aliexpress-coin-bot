@@ -130,6 +130,12 @@ function createBot() {
     return String(chatId) === String(process.env.ADMIN_CHAT_ID);
   }
 
+  // Dead = can never collect again until fresh cookies are pasted for it.
+  const DEAD_STATUSES = ["expired", "decrypt_error"];
+  function deadAccounts(accounts) {
+    return accounts.filter((a) => DEAD_STATUSES.includes(a.last_status));
+  }
+
   function unauthorized(chatId) {
     bot.sendMessage(chatId, "🔒 This bot is private. Contact the admin.");
   }
@@ -365,6 +371,16 @@ function createBot() {
         callback_data: `accounts_page_${page + 1}`,
       });
     if (navRow.length) keyboard.push(navRow);
+
+    const dead = deadAccounts(accounts);
+    if (dead.length) {
+      keyboard.push([
+        {
+          text: `🧹 Remove dead accounts (${dead.length})`,
+          callback_data: "remove_expired",
+        },
+      ]);
+    }
 
     keyboard.push([
       { text: "🪙 Collect All", callback_data: "cmd_collect_all" },
@@ -676,16 +692,24 @@ function createBot() {
       `📋 Accounts: ${accounts.length}`,
     ];
 
+    const keyboard = [];
+    const dead = deadAccounts(accounts);
+    if (dead.length) {
+      keyboard.push([
+        {
+          text: `🧹 Remove dead accounts (${dead.length})`,
+          callback_data: "remove_expired",
+        },
+      ]);
+    }
+    keyboard.push([
+      { text: "🪙 Collect Now", callback_data: "cmd_collect_all" },
+      { text: "🔄 Refresh", callback_data: "cmd_status" },
+    ]);
+
     bot.sendMessage(chatId, lines.join("\n"), {
       parse_mode: "Markdown",
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: "🪙 Collect Now", callback_data: "cmd_collect_all" },
-            { text: "🔄 Refresh", callback_data: "cmd_status" },
-          ],
-        ],
-      },
+      reply_markup: { inline_keyboard: keyboard },
     });
   }
 
@@ -935,6 +959,28 @@ function createBot() {
     if (data === "cancel_add" || data === "cancel_remove") {
       pendingAddAccount.delete(chatId);
       bot.sendMessage(chatId, "👍 Cancelled.");
+      return;
+    }
+
+    // Bulk removal of dead accounts. Must run BEFORE the remove_<id>
+    // branch below: "remove_expired" also starts with "remove_".
+    if (data === "remove_expired") {
+      if (isCollecting()) {
+        bot.sendMessage(chatId, "⏳ Collection is running — try again in a minute.");
+        return;
+      }
+      const dead = deadAccounts(db.getAccountsByChat(String(chatId)));
+      if (!dead.length) {
+        bot.sendMessage(chatId, "✅ No dead accounts to remove.");
+        return;
+      }
+      const names = dead.map((a) => a.alias || `#${a.id}`);
+      for (const a of dead) db.removeAccount(a.id, String(chatId));
+      bot.sendMessage(
+        chatId,
+        `🧹 Removed ${dead.length} dead account(s): ${names.join(", ")}`
+      );
+      sendAccountsList(chatId);
       return;
     }
 

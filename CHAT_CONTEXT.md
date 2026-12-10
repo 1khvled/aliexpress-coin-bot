@@ -573,3 +573,14 @@ $bytes = Get-Content "logs\bot.log" -Encoding Byte -Raw; ([System.Text.Encoding]
 - Blocker unchanged: all 3 sessions expired; `/addaccount` fresh cookies are required. AE may
   bind sessions to the home IP, so if AWS cookies die immediately, the next step is residential
   egress rather than more AWS work.
+
+### 2026-12-10 — "Remove dead accounts" button (user request)
+- Added a bulk-remove button to /accounts and /status, shown only when dead accounts exist
+  (status expired or decrypt_error). Tapping it deletes only that chat's dead accounts and
+  replies with the removed names, then refreshes the accounts list.
+- Guards: refuses while a collection is running; unauthorized chats blocked; other chats'
+  accounts untouched. The remove_expired callback runs before the remove_<id> branch (it
+  shares the "remove_" prefix).
+- Tests: new test/bot-remove.test.js (fake TelegramBot + fake collector, temp DB) — button
+  visibility on both screens, bulk delete, no-op, busy guard, unauthorized guard.
+  Full suite 26/26, node --check clean. Deployed to AWS EC2 and restarted the service.
