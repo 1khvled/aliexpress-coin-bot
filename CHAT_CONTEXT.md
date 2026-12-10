@@ -584,3 +584,13 @@ $bytes = Get-Content "logs\bot.log" -Encoding Byte -Raw; ([System.Text.Encoding]
 - Tests: new test/bot-remove.test.js (fake TelegramBot + fake collector, temp DB) — button
   visibility on both screens, bulk delete, no-op, busy guard, unauthorized guard.
   Full suite 26/26, node --check clean. Deployed to AWS EC2 and restarted the service.
+
+### 2026-12-10 — "Only 10 coins?" verdict: streak day 1, no bug (user report)
+- Read-only debugInspect of #3 MAIN on AWS after the +10 claim: balance 2924 (= 2914 + 10
+  exactly, no reading error), todayChecked=true, signButton "Earn more coins", streak 1.
+  Calendar: Today 10 (claimed), Tomorrow 15, Day 3 20, Day 4 25, Day 5 30, Day 6 40, Day 7 40.
+- Verdict: 10 was the full amount offered today. The streak reset to day 1 during the
+  Oct 23 - Dec 10 expiry gap; daily claims rebuild it (15/20/25/30/40/40 next). COIN_REGION=CA
+  confirmed set on the instance, so Canada was applied — region does not set the tier anyway.
+- Remaining manual-vs-bot gap is the earn-more app tasks only (measured 0 credit headlessly
+  on 2026-10-01; CLAIM_TASKS stays off). No code change.
