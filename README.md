@@ -80,10 +80,32 @@ To ensure a thriving community, this bot verifies that users are subscribed to *
 
 ---
 
+## ☁️ How It Runs & Why the Daily Amount Varies
+
+**Runs 24/7 without your PC.** The bot runs on a small AWS EC2 instance (Ubuntu, systemd service with auto-restart), so your computer does not need to stay on. The old local Windows launcher is kept only as an archive. Only one copy may poll Telegram at a time — running two causes Telegram `409` conflicts.
+
+**The daily amount is set by AliExpress, not by the bot.** The check-in reward follows your streak calendar, for example:
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| Coins | 10 | 15 | 20 | 25 | 30 | 40 | 40 |
+
+Miss days (or let sessions expire) and the streak resets to day 1, so an "only 10 coins" day is usually a day-1 streak. Claiming daily rebuilds it. The bot verifies every claim by the actual balance change and reports the real delta.
+
+**What about Canada?** `COIN_REGION=CA` forces the Canada storefront/locale, but the region does not set your reward tier — your account's streak/activity does. Switching region will not turn a day-1 10-coin check-in into 40.
+
+**Sign-in vs. app tasks.** The daily sign-in is fully automated. The extra "earn more" browse tasks are app-only missions: completing them in a headless desktop browser earned **0 credit** in testing, so that automation stays off by default (`CLAIM_TASKS`). Coins from those tasks are the main reason manual app use can sometimes beat the bot.
+
+**Sessions expire — that is normal.** AliExpress sessions die every days-to-weeks. When one does, the bot skips it instead of spamming failures. Refresh it with `/addaccount` + fresh cookies from the extension — the same account updates in place. Dead accounts can be cleaned up in one tap with the **🧹 Remove dead accounts** button on `/accounts` and `/status`.
+
+**A note on cloud IPs.** Fresh cookies were verified working from AWS (10 Dec 2026: balance 2914 → 2924 on a day-1 streak). If AliExpress ever starts rejecting sessions immediately from a datacenter IP, route the browser through a residential/home connection — that is an egress issue, not a bot bug.
+
+---
+
 ## 🧪 Tests
 
 ```bash
-npm test   # 20 node:test cases — no browser, Telegram, or real cookies needed
+npm test   # 26 node:test cases — no browser, Telegram, or real cookies needed
 ```
 
 ## License

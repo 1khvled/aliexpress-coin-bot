@@ -594,3 +594,12 @@ $bytes = Get-Content "logs\bot.log" -Encoding Byte -Raw; ([System.Text.Encoding]
   confirmed set on the instance, so Canada was applied — region does not set the tier anyway.
 - Remaining manual-vs-bot gap is the earn-more app tasks only (measured 0 credit headlessly
   on 2026-10-01; CLAIM_TASKS stays off). No code change.
+
+### 2026-12-10 — README: document AWS runtime + why daily amounts vary (user request)
+- Added "How It Runs & Why the Daily Amount Varies" to README.md: 24/7 AWS EC2/systemd
+  runtime (single Telegram poller), streak calendar table (10/15/20/25/30/40/40), streak
+  reset after missed/expired days, COIN_REGION=CA does not set the tier, sign-in vs app-only
+  earn-more tasks (headless measured 0 credit), session expiry + /addaccount refresh in place,
+  Remove-dead-accounts button, and the cloud-IP egress caveat with the 2026-12-10 proof
+  (balance 2914 -> 2924). Public IDs/IPs kept out of the README (verified by scan).
+- Tests line updated 20 -> 26 cases. Docs only; no code change, no restart needed.
